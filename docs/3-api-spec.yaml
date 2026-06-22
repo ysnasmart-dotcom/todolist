@@ -1,0 +1,955 @@
+openapi: 3.0.0
+info:
+  title: TodoList API
+  version: 1.0.0
+  description: >
+    TodoList 앱을 위한 REST API 명세이다.
+    회원가입, 로그인, 로그아웃, 토큰 재발급, 할 일 CRUD를 지원한다.
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+  - url: https://api.todolist.example.com
+    description: Production server
+tags:
+  - name: Auth
+    description: Authentication and session management
+  - name: Todos
+    description: Todo item management
+paths:
+  /auth/signup:
+    post:
+      tags:
+        - Auth
+      summary: 회원가입
+      description: 이메일과 비밀번호로 새 사용자 계정을 생성한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+            examples:
+              basic:
+                summary: 기본 회원가입 요청
+                value:
+                  email: user@example.com
+                  password: Secret1234!
+                  name: Kim
+      responses:
+        '201':
+          description: 회원가입 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              examples:
+                success:
+                  summary: 회원가입 성공 예시
+                  value:
+                    id: 1
+                    email: user@example.com
+                    name: Kim
+                    createdAt: '2026-06-22T09:00:00Z'
+                    updatedAt: '2026-06-22T09:00:00Z'
+        '400':
+          description: 요청 값이 올바르지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_request:
+                  summary: 검증 실패 예시
+                  value:
+                    message: Invalid request body.
+                    code: VALIDATION_ERROR
+                    details:
+                      email: Email is required.
+                      password: Password must be at least 8 characters.
+        '409':
+          description: 이미 존재하는 이메일
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                duplicate_email:
+                  summary: 이메일 중복 예시
+                  value:
+                    message: Email already exists.
+                    code: CONFLICT
+        '500':
+          description: 서버 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                server_error:
+                  summary: 서버 오류 예시
+                  value:
+                    message: Internal server error.
+                    code: INTERNAL_SERVER_ERROR
+
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: 로그인
+      description: 이메일과 비밀번호로 인증하고 access token과 refresh token을 발급한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              basic:
+                summary: 기본 로그인 요청
+                value:
+                  email: user@example.com
+                  password: Secret1234!
+      responses:
+        '200':
+          description: 로그인 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+              examples:
+                success:
+                  summary: 로그인 성공 예시
+                  value:
+                    accessToken: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example
+                    refreshToken: refresh-token-example
+                    tokenType: Bearer
+                    expiresIn: 900
+                    user:
+                      id: 1
+                      email: user@example.com
+                      name: Kim
+                      createdAt: '2026-06-22T09:00:00Z'
+                      updatedAt: '2026-06-22T09:00:00Z'
+        '400':
+          description: 요청 값이 올바르지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_request:
+                  summary: 검증 실패 예시
+                  value:
+                    message: Invalid request body.
+                    code: VALIDATION_ERROR
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 로그인 실패 예시
+                  value:
+                    message: Invalid email or password.
+                    code: UNAUTHORIZED
+        '500':
+          description: 서버 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                server_error:
+                  summary: 서버 오류 예시
+                  value:
+                    message: Internal server error.
+                    code: INTERNAL_SERVER_ERROR
+
+  /auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: 토큰 재발급
+      description: 유효한 refresh token으로 새 access token과 refresh token을 발급한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+            examples:
+              basic:
+                summary: 토큰 재발급 요청
+                value:
+                  refreshToken: refresh-token-example
+      responses:
+        '200':
+          description: 토큰 재발급 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+              examples:
+                success:
+                  summary: 재발급 성공 예시
+                  value:
+                    accessToken: new-access-token-example
+                    refreshToken: new-refresh-token-example
+                    tokenType: Bearer
+                    expiresIn: 900
+                    user:
+                      id: 1
+                      email: user@example.com
+                      name: Kim
+                      createdAt: '2026-06-22T09:00:00Z'
+                      updatedAt: '2026-06-22T09:00:00Z'
+        '400':
+          description: 요청 값이 올바르지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_request:
+                  summary: 검증 실패 예시
+                  value:
+                    message: Invalid request body.
+                    code: VALIDATION_ERROR
+        '401':
+          description: refresh token이 유효하지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_token:
+                  summary: 토큰 만료 또는 폐기 예시
+                  value:
+                    message: Invalid or expired refresh token.
+                    code: UNAUTHORIZED
+        '500':
+          description: 서버 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                server_error:
+                  summary: 서버 오류 예시
+                  value:
+                    message: Internal server error.
+                    code: INTERNAL_SERVER_ERROR
+
+  /auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: 로그아웃
+      description: 현재 세션의 refresh token을 폐기하고 로그아웃한다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+            examples:
+              basic:
+                summary: 로그아웃 요청
+                value:
+                  refreshToken: refresh-token-example
+      responses:
+        '200':
+          description: 로그아웃 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              examples:
+                success:
+                  summary: 로그아웃 성공 예시
+                  value:
+                    message: Logged out successfully.
+        '400':
+          description: 요청 값이 올바르지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_request:
+                  summary: 검증 실패 예시
+                  value:
+                    message: Invalid request body.
+                    code: VALIDATION_ERROR
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+        '500':
+          description: 서버 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                server_error:
+                  summary: 서버 오류 예시
+                  value:
+                    message: Internal server error.
+                    code: INTERNAL_SERVER_ERROR
+
+  /auth/me:
+    get:
+      tags:
+        - Auth
+      summary: 현재 사용자 조회
+      description: JWT로 인증된 현재 사용자의 프로필 정보를 반환한다.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 현재 사용자 조회 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              examples:
+                success:
+                  summary: 현재 사용자 예시
+                  value:
+                    id: 1
+                    email: user@example.com
+                    name: Kim
+                    createdAt: '2026-06-22T09:00:00Z'
+                    updatedAt: '2026-06-22T09:00:00Z'
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+
+  /todos:
+    get:
+      tags:
+        - Todos
+      summary: 할 일 목록 조회
+      description: 로그인한 사용자의 할 일을 최신 순으로 조회한다.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 할 일 목록 조회 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodosListResponse'
+              examples:
+                success:
+                  summary: 목록 조회 예시
+                  value:
+                    items:
+                      - id: 10
+                        userId: 1
+                        title: Write PRD
+                        isCompleted: false
+                        completedAt: null
+                        createdAt: '2026-06-22T09:10:00Z'
+                        updatedAt: '2026-06-22T09:10:00Z'
+                      - id: 11
+                        userId: 1
+                        title: Review ERD
+                        isCompleted: true
+                        completedAt: '2026-06-22T09:15:00Z'
+                        createdAt: '2026-06-22T09:12:00Z'
+                        updatedAt: '2026-06-22T09:15:00Z'
+                    count: 2
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+
+    post:
+      tags:
+        - Todos
+      summary: 할 일 생성
+      description: 로그인한 사용자의 할 일을 새로 등록한다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoCreateRequest'
+            examples:
+              basic:
+                summary: 할 일 생성 예시
+                value:
+                  title: Write PRD
+      responses:
+        '201':
+          description: 할 일 생성 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+              examples:
+                success:
+                  summary: 생성 성공 예시
+                  value:
+                    id: 10
+                    userId: 1
+                    title: Write PRD
+                    isCompleted: false
+                    completedAt: null
+                    createdAt: '2026-06-22T09:10:00Z'
+                    updatedAt: '2026-06-22T09:10:00Z'
+        '400':
+          description: 요청 값이 올바르지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_request:
+                  summary: 검증 실패 예시
+                  value:
+                    message: Invalid request body.
+                    code: VALIDATION_ERROR
+                    details:
+                      title: Title is required.
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+
+  /todos/{todoId}:
+    parameters:
+      - name: todoId
+        in: path
+        required: true
+        description: 대상 할 일 ID
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags:
+        - Todos
+      summary: 할 일 상세 조회
+      description: 로그인한 사용자의 특정 할 일을 조회한다.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 할 일 상세 조회 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+              examples:
+                success:
+                  summary: 상세 조회 예시
+                  value:
+                    id: 10
+                    userId: 1
+                    title: Write PRD
+                    isCompleted: false
+                    completedAt: null
+                    createdAt: '2026-06-22T09:10:00Z'
+                    updatedAt: '2026-06-22T09:10:00Z'
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+        '404':
+          description: 할 일을 찾을 수 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                not_found:
+                  summary: 미존재 예시
+                  value:
+                    message: Todo not found.
+                    code: NOT_FOUND
+
+    patch:
+      tags:
+        - Todos
+      summary: 할 일 수정
+      description: 제목 또는 완료 상태를 수정한다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoUpdateRequest'
+            examples:
+              update_title:
+                summary: 제목 수정 예시
+                value:
+                  title: Write final PRD
+              update_status:
+                summary: 완료 상태 수정 예시
+                value:
+                  isCompleted: true
+      responses:
+        '200':
+          description: 할 일 수정 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+              examples:
+                success:
+                  summary: 수정 성공 예시
+                  value:
+                    id: 10
+                    userId: 1
+                    title: Write final PRD
+                    isCompleted: true
+                    completedAt: '2026-06-22T09:20:00Z'
+                    createdAt: '2026-06-22T09:10:00Z'
+                    updatedAt: '2026-06-22T09:20:00Z'
+        '400':
+          description: 요청 값이 올바르지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_request:
+                  summary: 검증 실패 예시
+                  value:
+                    message: Invalid request body.
+                    code: VALIDATION_ERROR
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+        '404':
+          description: 할 일을 찾을 수 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                not_found:
+                  summary: 미존재 예시
+                  value:
+                    message: Todo not found.
+                    code: NOT_FOUND
+
+    delete:
+      tags:
+        - Todos
+      summary: 할 일 삭제
+      description: 로그인한 사용자의 특정 할 일을 삭제한다.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 할 일 삭제 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              examples:
+                success:
+                  summary: 삭제 성공 예시
+                  value:
+                    message: Todo deleted successfully.
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: 인증 실패 예시
+                  value:
+                    message: Invalid or expired token.
+                    code: UNAUTHORIZED
+        '404':
+          description: 할 일을 찾을 수 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                not_found:
+                  summary: 미존재 예시
+                  value:
+                    message: Todo not found.
+                    code: NOT_FOUND
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    SignupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: 회원가입에 사용할 이메일
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: 로그인에 사용할 비밀번호
+          example: Secret1234!
+        name:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: 선택적인 사용자 이름
+          example: Kim
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: Secret1234!
+
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          description: 서버에 저장된 refresh token 원문
+          example: refresh-token-example
+
+    LogoutRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          description: 폐기할 refresh token 원문
+          example: refresh-token-example
+
+    AuthTokens:
+      type: object
+      additionalProperties: false
+      required:
+        - accessToken
+        - refreshToken
+        - tokenType
+        - expiresIn
+        - user
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example
+        refreshToken:
+          type: string
+          description: 세션 연장을 위한 refresh token
+          example: refresh-token-example
+        tokenType:
+          type: string
+          enum:
+            - Bearer
+          example: Bearer
+        expiresIn:
+          type: integer
+          format: int32
+          description: access token 만료 시간(초)
+          example: 900
+        user:
+          $ref: '#/components/schemas/UserResponse'
+
+    UserResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        name:
+          type: string
+          nullable: true
+          example: Kim
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:00:00Z'
+
+    User:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - passwordHash
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        passwordHash:
+          type: string
+          description: 비밀번호 해시. API 응답에는 포함하지 않는 내부 필드
+          example: $2b$10$hashvalue
+        name:
+          type: string
+          nullable: true
+          example: Kim
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:00:00Z'
+
+    TodoCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          description: 할 일 제목
+          example: Write PRD
+
+    TodoUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          description: 할 일 제목
+          example: Write final PRD
+        isCompleted:
+          type: boolean
+          description: 완료 여부
+          example: true
+
+    Todo:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - userId
+        - title
+        - isCompleted
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 10
+        userId:
+          type: integer
+          format: int64
+          description: 소유 사용자 ID
+          example: 1
+        title:
+          type: string
+          example: Write PRD
+        isCompleted:
+          type: boolean
+          example: false
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:10:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:10:00Z'
+
+    TodosListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Todo'
+        count:
+          type: integer
+          format: int32
+          example: 2
+
+    RefreshTokenRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - userId
+        - tokenHash
+        - expiresAt
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 100
+        userId:
+          type: integer
+          format: int64
+          example: 1
+        tokenHash:
+          type: string
+          description: 원문 refresh token의 해시
+          example: sha256:hashed-refresh-token
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-07-22T09:00:00Z'
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-06-22T09:00:00Z'
+
+    MessageResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Logged out successfully.
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+          example: Internal server error.
+        code:
+          type: string
+          example: INTERNAL_SERVER_ERROR
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: 필드별 검증 오류 또는 추가 오류 정보
+          example:
+            title: Title is required.
